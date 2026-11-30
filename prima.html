@@ -127,6 +127,7 @@ input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--lin
 <div class="abtn" data-f="7" style="cursor:pointer"><div class="v" id="aVer" style="color:#ff3b30">–</div><div class="l">⚠ a verificar</div></div>
 </div>
 <div class="l" id="aDist" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
+<div id="aRes" style="margin-top:10px;font-size:12px;line-height:1.5;color:#e8eef7"></div>
 </div>
 <div class="sec">
 <h3>Voltaram por unidade</h3>
@@ -318,6 +319,11 @@ FS.forEach(([n,v,c],i)=>{const b=document.createElement('button');b.textContent=
 document.getElementById('aLig').textContent=D.filter(d=>d.lig).length;document.getElementById('aMeio').textContent=D.filter(d=>d.meio).length;document.getElementById('aVer').textContent=D.filter(d=>d.v).length;
 {const L=D.filter(d=>d.lig),f=(a,b)=>L.filter(d=>d.b>=a&&d.b<=b).length;document.getElementById('aDist').innerHTML=`Bateria das ligadas: <b style="color:#ff3b30">0–49%: ${f(0,49)}</b> · <b style="color:#f59f0a">50–89%: ${f(50,89)}</b> · <b style="color:#3ddc84">90–100%: ${f(90,100)}</b>`}
 document.querySelectorAll('.abtn').forEach(b=>b.onclick=()=>fb.children[+b.dataset.f].click());
+{const A=D.filter(d=>d.hb&&d.hb.consumo_dia!==undefined),by=m=>A.filter(d=>d.mod===m),med=L=>{const v=L.map(d=>d.hb.consumo_dia).sort((x,y)=>x-y);return v.length?v[v.length>>1].toFixed(0):'–'},l60=L=>L.filter(d=>d.hb.ligou&&d.hb.p_ini<=70).length;
+ if(A.length){const s8=by('ST8410'),sz=by('SZ One');document.getElementById('aRes').innerHTML=`<b style="color:#1ca4f2">Histórico analisado: ${A.length} peças</b><br>`+
+ `• <b>Ligaram já com ≤70%</b>: <b style="color:#ff3b30">${l60(A)}</b> (ST8410: ${l60(s8)} de ${s8.length} · SZ One: ${l60(sz)} de ${sz.length})<br>`+
+ `• <b>Gasto parado na base</b> (posição a cada ~30 min): ST8410 ~<b>${med(s8)}%/dia</b> · SZ One ~<b>${med(sz)}%/dia</b><br>`+
+ `• <b>Recarregadas no cliente</b>: ${A.filter(d=>d.hb.recargas&&d.hb.recargas.length).length} · <b>leitura instável</b>: ${A.filter(d=>d.hb.instavel).length}`}}
 function openR(){document.getElementById('rpanel').classList.add('open');document.querySelector('.app').classList.add('rp')}
 function closeMenu(){document.querySelector('.app').classList.add('closed');document.getElementById('tab').textContent='›'}
 document.getElementById('rclose').onclick=()=>{document.getElementById('rpanel').classList.remove('open');document.querySelector('.app').classList.remove('rp')};
