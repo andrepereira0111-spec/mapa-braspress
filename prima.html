@@ -55,6 +55,7 @@ input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--lin
 .lbl{font-family:"Share Tech",monospace;fill:#fff;paint-order:stroke;stroke:#021a3a;stroke-linejoin:round;pointer-events:none}
 .item.teste .t::after{content:' TESTE';color:#ff4fd8;font-size:11px;letter-spacing:.1em}
 .item.manut .t::after{content:' MANUTENÇÃO';color:#ff6b5a;font-size:11px;letter-spacing:.1em}
+.item.verif .t::after{content:' VERIFICAR';color:#ff3b30;font-weight:700;font-size:11px;letter-spacing:.1em}
 .ringm{animation:rg 1.4s ease-in-out infinite}
 .ring{animation:rg 1.4s ease-in-out infinite}@keyframes rg{50%{opacity:.25}}
 .mod{max-height:178px;overflow:auto}
@@ -85,6 +86,7 @@ input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--lin
 <div><span class="dot" style="background:#f59f0a"></span>Substituto enviado</div>
 <div><span class="dot" style="background:transparent;border:2px dashed #ff4fd8"></span>SZ One em teste</div>
 <div><span class="dot" style="background:transparent;border:2px solid #ff6b5a"></span>Entrou em manutenção</div>
+<div><span class="dot" style="background:#ff3b30"></span><b>Verificar (bateria / ligada)</b></div>
 </div>
 <div id="rpanel">
 <div id="detail" style="margin:12px 12px 0"></div>
@@ -116,6 +118,15 @@ input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--lin
 <div><div class="v" id="vC">–</div><div class="l">cidades</div></div>
 <div><div class="v" id="vM">–</div><div class="l">já passaram pelo lab.</div></div>
 </div>
+</div>
+<div class="sec">
+<h3>Análise de bateria</h3>
+<div class="view" style="flex-wrap:wrap;gap:10px">
+<div class="abtn" data-f="8" style="cursor:pointer"><div class="v" id="aLig">–</div><div class="l">🟢 ligadas (24h)</div></div>
+<div class="abtn" data-f="9" style="cursor:pointer"><div class="v" id="aMeio" style="color:#f59f0a">–</div><div class="l">ligadas com 50–70%</div></div>
+<div class="abtn" data-f="7" style="cursor:pointer"><div class="v" id="aVer" style="color:#ff3b30">–</div><div class="l">⚠ a verificar</div></div>
+</div>
+<div class="l" id="aDist" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
 </div>
 <div class="sec">
 <h3>Voltaram por unidade</h3>
@@ -153,8 +164,13 @@ while(!data){
 const D=data.d.map(a=>({id:a[0],cust:a[1],lat:a[2],lon:a[3],rua:a[4],cid:a[5],ult:a[6],bat:a[7],h:a[8],pas:a[9]}));
 const TS=new Set(data.t||[]);D.forEach(d=>d.t=TS.has(d.id));
 const MS=new Set(data.m||[]);D.forEach(d=>d.m=MS.has(d.id));
+const VS=data.v||{};D.forEach(d=>d.v=VS[d.id]||'');const RED='#ff3b30',gcol=g=>g.items.some(i=>i.v)?RED:COL[g.h];
 const REF=new Date((data.gerado||new Date().toISOString().slice(0,16)).replace(' ','T')).getTime();
 D.forEach(d=>{const u=new Date(d.ult.replace(' ','T')).getTime();d.dias=isNaN(u)||d.ult.startsWith('0000')?999:(REF-u)/864e5;d.sp=d.dias>3});
+const XS=data.x||{},HB=data.hb||{};D.forEach(d=>{const x=XS[d.id]||[];d.mod=x[0]||'';d.tv=+x[1]||0;d.modo=x[2]||'';d.gps=x[3]||'';d.desat=(x[5]&&x[5]!=='None')?x[5]:'';d.b=+d.bat;d.lig=d.dias<=1;d.meio=d.lig&&d.b>=50&&d.b<=70;d.hb=HB[d.id]});
+const batc=b=>b>=90?'#3ddc84':b>=50?'#f59f0a':'#ff3b30';
+const hrs=d=>d.dias>=999?'sem dado':d.dias<1?Math.max(1,Math.round(d.dias*24*60))+' min':d.dias<2?Math.round(d.dias*24)+' h':Math.floor(d.dias)+' dias';
+function spark(sr){if(!sr||sr.length<2)return '';const w=300,h=70,ys=sr.map(p=>+p[1]),n=sr.length;const X=i=>6+i*(w-12)/(n-1),Y=v=>h-6-(v/100)*(h-12);return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:70px;background:#021a3a;border-radius:8px;margin-top:4px"><line x1="0" x2="${w}" y1="${Y(60)}" y2="${Y(60)}" stroke="#f59f0a" stroke-dasharray="3 3" stroke-opacity=".6"/><polyline fill="none" stroke="#1ca4f2" stroke-width="2" points="${ys.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/><text x="4" y="12" fill="#b9c6d8" font-size="10">${sr[0][0]} · ${ys[0]}%</text><text x="${w-4}" y="12" fill="#b9c6d8" font-size="10" text-anchor="end">${sr[n-1][0]} · ${ys[n-1]}%</text></svg>`}
 const CITIES=data.c.map(a=>({n:a[0],lat:a[1],lon:a[2],q:a[3]})).sort((a,b)=>b.q-a.q);
 const fmt=n=>n.toLocaleString('pt-BR');
 document.getElementById('kTot').textContent=fmt(D.length);
@@ -175,7 +191,7 @@ D.forEach(d=>{const k=d.lat.toFixed(3)+','+d.lon.toFixed(3);if(!gmap.has(k))gmap
 const G=[...gmap.values()].map(g=>{g.all=g.items;g.n=g.items.length;g.h=g.items.some(i=>i.h===2)?2:(g.items.some(i=>i.h===1)?1:0);return g}).sort((a,b)=>b.n-a.n);
 
 let FIL=null,MODEL=null;
-const match=d=>(MODEL===null||d.cust===MODEL)&&(FIL===null||(FIL===5?d.sp:FIL===4?d.m:FIL===3?d.t:FIL===1?d.h>=1:d.h===FIL));
+const match=d=>(MODEL===null||d.cust===MODEL)&&(FIL===null||(FIL===8?d.meio:FIL===7?d.lig:FIL===6?!!d.v:FIL===5?d.sp:FIL===4?d.m:FIL===3?d.t:FIL===1?d.h>=1:d.h===FIL));
 const svg=d3.select('#map');
 const root=svg.append('g');
 // land dots
@@ -194,10 +210,10 @@ const ptsG=root.append('g');
 const pulse=root.append('circle').attr('fill','none').attr('stroke','#1ca4f2').attr('stroke-width',2).attr('opacity',0);
 
 const pts=ptsG.selectAll('g').data(G).join('g').attr('transform',g=>`translate(${g.x},${g.y})`).style('cursor','pointer');
-pts.append('circle').attr('class','halo').attr('fill',g=>COL[g.h]).attr('fill-opacity',.22);
+pts.append('circle').attr('class','halo').attr('fill',gcol).attr('fill-opacity',.22);
 pts.append('circle').attr('class','ring').attr('fill','none').attr('stroke','#ff4fd8').attr('stroke-dasharray','4 3');
 pts.append('circle').attr('class','ringm').attr('fill','none').attr('stroke','#ff6b5a');
-pts.append('circle').attr('class','core').attr('fill',g=>COL[g.h]).attr('stroke','#021a3a');
+pts.append('circle').attr('class','core').attr('fill',gcol).attr('stroke','#021a3a');
 pts.append('text').attr('class','cnt').attr('text-anchor','middle').attr('dy','.35em').attr('fill','#021a3a').style('font-family','Saira,sans-serif').style('font-weight',700).text(g=>g.n>1?g.n:'');
 pts.on('click',(ev,g)=>{ev.stopPropagation();selectGroup(g,true)});
 
@@ -233,11 +249,11 @@ function renderList(arr,title){
  arr=arr.slice().sort((a,b)=>a.cid.localeCompare(b.cid)||a.id.localeCompare(b.id));
  document.getElementById('listCount').textContent=arr.length>300?'mostrando 300 de '+fmt(arr.length):fmt(arr.length)+' iscas';
  const L=document.getElementById('list');L.innerHTML='';
- arr.slice(0,300).forEach(d=>{const el=document.createElement('div');el.className='item'+(d.t?' teste':'')+(d.m?' manut':'');el.innerHTML=`<span class="dot" style="background:${COL[d.h]}"></span><div><div class="t">${d.id}</div><div class="s">${d.cust} · ${d.cid}</div></div><div class="c">${d.ult.slice(8,10)}/${d.ult.slice(5,7)}${d.sp?`<br><b style="color:#ff6b5a">${d.dias>=999?'sem dado':Math.floor(d.dias)+' dias'}</b>`:''}</div>`;el.onclick=()=>selectItem(d);L.appendChild(el)});
+ arr.slice(0,300).forEach(d=>{const el=document.createElement('div');el.className='item'+(d.t?' teste':'')+(d.m?' manut':'')+(d.v?' verif':'');el.innerHTML=`<span class="dot" style="background:${d.v?RED:COL[d.h]}"></span><div><div class="t">${d.id}</div><div class="s">${d.cust} · ${d.cid}</div></div><div class="c"><b style="color:${batc(d.b)}">${d.bat}%</b>${d.lig?' 🟢':''}<br>${d.ult.slice(8,10)}/${d.ult.slice(5,7)}${d.sp?`<br><b style="color:#ff6b5a">${d.dias>=999?'sem dado':Math.floor(d.dias)+' dias'}</b>`:''}</div>`;el.onclick=()=>selectItem(d);L.appendChild(el)});
 }
 function showDetail(d){
  const el=document.getElementById('detail');el.style.display='block';
- el.innerHTML=`<div class="id">${d.id}</div><p><b>${d.cust}</b></p><p>${d.rua?d.rua+' · ':''}${d.cid}</p><p>Última comunicação: <b>${d.ult.slice(8,10)}/${d.ult.slice(5,7)}/${d.ult.slice(0,4)} ${d.ult.slice(11)}</b></p><p>Bateria interna: <b>${d.bat}%</b></p>${d.sp?`<p><b style="color:#ff6b5a">Sem posição há ${d.dias>=999?'muito tempo':Math.floor(d.dias)+' dias'}</b></p>`:''}${d.m?'<p><b style="color:#ff6b5a">Entrou em manutenção</b></p>':''}${d.t?'<p style="color:#ff4fd8"><b style="color:#ff4fd8">SZ One em teste</b></p>':''}<p>${HIST[d.h]}${d.pas?` · <b>${d.pas}×</b>`:''}</p>`;
+ el.innerHTML=`<div class="id">${d.id}</div><p><b>${d.cust}</b></p><p>${d.rua?d.rua+' · ':''}${d.cid}</p><p>Última comunicação: <b>${d.ult.slice(8,10)}/${d.ult.slice(5,7)}/${d.ult.slice(0,4)} ${d.ult.slice(11)}</b></p><p>Modelo: <b>${d.mod||'–'}</b></p><p>Bateria interna: <b style="color:${batc(d.b)}">${d.bat}%</b> · <b>${d.tv?d.tv.toFixed(2)+' V':'–'}</b></p><p>Situação: <b>${d.lig?'🟢 LIGADA · comunicou há '+hrs(d):'⚪ sem comunicar há '+hrs(d)}</b></p><p>Modo: <b>${d.modo||'–'}</b> · GPS: <b>${d.gps||'–'}</b></p>${d.desat?`<p>Desativação programada: <b>${d.desat}</b></p>`:''}${d.hb?`<p style="margin-top:8px">Histórico da bateria: <b>${d.hb.txt}</b></p>${spark(d.hb.serie)}`:''}${d.sp?`<p><b style="color:#ff6b5a">Sem posição há ${d.dias>=999?'muito tempo':Math.floor(d.dias)+' dias'}</b></p>`:''}${d.v?`<p><b style="color:#ff3b30">⚠ VERIFICAR: ${d.v}</b></p>`:''}${d.m?'<p><b style="color:#ff6b5a">Entrou em manutenção</b></p>':''}${d.t?'<p style="color:#ff4fd8"><b style="color:#ff4fd8">SZ One em teste</b></p>':''}<p>${HIST[d.h]}${d.pas?` · <b>${d.pas}×</b>`:''}</p>`;
 }
 function ping(x,y){pulse.interrupt().attr('cx',x).attr('cy',y).attr('r',4/k).attr('opacity',1).transition().duration(1400).ease(d3.easeCubicOut).attr('r',40/k).attr('opacity',0)}
 function selectGroup(g,zoomIn){
@@ -264,7 +280,7 @@ document.getElementById('q').addEventListener('input',e=>{openR();const q=e.targ
 function applyFilter(){
  G.forEach(g=>{g.items=g.all.filter(match);g.n=g.items.length;g.h=g.n?(g.items.some(i=>i.h===2)?2:(g.items.some(i=>i.h===1)?1:0)):0});
  pts.style('display',g=>g.n?null:'none');
- const cl=g=>FIL===5?'#ff3b30':COL[g.h];pts.select('.core').attr('fill',cl);pts.select('.halo').attr('fill',cl);pts.classed('blink',FIL===5);{const sb=document.getElementById('stale');sb.classList.toggle('on',FIL===5);sb.textContent='⚠ Sem posição há +3 dias · '+D.filter(d=>d.sp).length}
+ const cl=g=>FIL===5?'#ff3b30':gcol(g);pts.select('.core').attr('fill',cl);pts.select('.halo').attr('fill',cl);pts.classed('blink',FIL===5);{const sb=document.getElementById('stale');sb.classList.toggle('on',FIL===5);sb.textContent='⚠ Sem posição há +3 dias · '+D.filter(d=>d.sp).length}
  pts.select('.cnt').text(g=>g.n>1?g.n:'');
  const cc={};D.forEach(d=>{if(match(d))cc[d.cid]=(cc[d.cid]||0)+1});CITIES.forEach(c=>{c.q=cc[c.n]||0});labels.text(c=>`${c.n} · ${c.q}`);
  restyle();selGroup=null;document.getElementById('detail').style.display='none';
@@ -295,10 +311,13 @@ function zoomToFilter(){
    document.getElementById('q').value='';applyFilter();setTimeout(zoomToFilter,60)};
   box.appendChild(el)});
 })();
-const FS=[['Todas',null,D.length],['Nunca passou pelo laboratório',0,D.filter(d=>d.h===0).length],['Já passou pelo laboratório',1,D.filter(d=>d.h>=1).length],['Substituto enviado',2,D.filter(d=>d.h===2).length],['SZ One em teste',3,D.filter(d=>d.t).length],['Entrou em manutenção',4,D.filter(d=>d.m).length],['Sem posição há +3 dias',5,D.filter(d=>d.sp).length]];
+const FS=[['Todas',null,D.length],['Nunca passou pelo laboratório',0,D.filter(d=>d.h===0).length],['Já passou pelo laboratório',1,D.filter(d=>d.h>=1).length],['Substituto enviado',2,D.filter(d=>d.h===2).length],['SZ One em teste',3,D.filter(d=>d.t).length],['Entrou em manutenção',4,D.filter(d=>d.m).length],['Sem posição há +3 dias',5,D.filter(d=>d.sp).length],['⚠ Verificar',6,D.filter(d=>d.v).length],['🟢 Ligadas (24h)',7,D.filter(d=>d.lig).length],['Ligadas com 50–70%',8,D.filter(d=>d.meio).length]];
 const fb=document.getElementById('filters');
 FS.forEach(([n,v,c],i)=>{const b=document.createElement('button');b.textContent=n+' · '+fmt(c);if(i===0)b.classList.add('on');b.onclick=()=>{closeMenu();openR();[...fb.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');FIL=v;MODEL=null;document.querySelectorAll('.mrow.sel').forEach(x=>x.classList.remove('sel'));applyFilter();setTimeout(zoomToFilter,60)};fb.appendChild(b)});
 
+document.getElementById('aLig').textContent=D.filter(d=>d.lig).length;document.getElementById('aMeio').textContent=D.filter(d=>d.meio).length;document.getElementById('aVer').textContent=D.filter(d=>d.v).length;
+{const L=D.filter(d=>d.lig),f=(a,b)=>L.filter(d=>d.b>=a&&d.b<=b).length;document.getElementById('aDist').innerHTML=`Bateria das ligadas: <b style="color:#ff3b30">0–49%: ${f(0,49)}</b> · <b style="color:#f59f0a">50–89%: ${f(50,89)}</b> · <b style="color:#3ddc84">90–100%: ${f(90,100)}</b>`}
+document.querySelectorAll('.abtn').forEach(b=>b.onclick=()=>fb.children[+b.dataset.f].click());
 function openR(){document.getElementById('rpanel').classList.add('open');document.querySelector('.app').classList.add('rp')}
 function closeMenu(){document.querySelector('.app').classList.add('closed');document.getElementById('tab').textContent='›'}
 document.getElementById('rclose').onclick=()=>{document.getElementById('rpanel').classList.remove('open');document.querySelector('.app').classList.remove('rp')};
